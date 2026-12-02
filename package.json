@@ -15,7 +15,10 @@
     "test": "turbo run test",
     "format": "turbo run build --filter=@hungnh1812dev/base-config --filter=@hungnh1812dev/form-commons && prettier --write .",
     "format:check": "turbo run build --filter=@hungnh1812dev/base-config --filter=@hungnh1812dev/form-commons && prettier --check .",
-    "format:staged": "turbo run build --filter=@hungnh1812dev/base-config --filter=@hungnh1812dev/form-commons --output-logs=errors-only && lint-staged"
+    "format:staged": "turbo run build --filter=@hungnh1812dev/base-config --filter=@hungnh1812dev/form-commons --output-logs=errors-only && lint-staged",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "changeset publish"
   },
   "keywords": [],
   "author": "",
@@ -27,6 +30,7 @@
     }
   },
   "devDependencies": {
+    "@changesets/cli": "3.1.0",
     "@hungnh1812dev/base-config": "workspace:*",
     "husky": "9.1.7",
     "lint-staged": "17.6.0",
