@@ -1,5 +1,5 @@
 {
-  "name": "@abyss/base-config",
+  "name": "@hungnh1812dev/base-config",
   "version": "0.1.0",
   "private": true,
   "description": "Shared Prettier, ESLint and Oxlint configs for the Abyss monorepo",

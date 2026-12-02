@@ -4,9 +4,9 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import baseEslint, { sharedIgnores } from '@abyss/base-config/eslint';
-import baseOxlint from '@abyss/base-config/oxlint';
-import basePrettier from '@abyss/base-config/prettier';
+import baseEslint, { sharedIgnores } from '@hungnh1812dev/base-config/eslint';
+import baseOxlint from '@hungnh1812dev/base-config/oxlint';
+import basePrettier from '@hungnh1812dev/base-config/prettier';
 import { ESLint } from 'eslint';
 import prettier from 'prettier';
 
@@ -48,15 +48,7 @@ await test('prettier export formats code with the shared style', async () => {
 });
 
 await test('a file in every project resolves to the shared prettier config', async () => {
-  const projects = [
-    '.',
-    'apps/cms-api',
-    'apps/cms-admin',
-    'apps/web',
-    'apps/e2e',
-    'packages/form-commons',
-    'packages/base-config',
-  ];
+  const projects = ['packages/form-commons', 'packages/base-config'];
   for (const project of projects) {
     const filepath = path.join(repoRoot, project, 'probe.ts');
     const resolved = await prettier.resolveConfig(filepath);

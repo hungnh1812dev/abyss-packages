@@ -1,4 +1,4 @@
-import baseOxlint from '@abyss/base-config/oxlint';
+import baseOxlint from '@hungnh1812dev/base-config/oxlint';
 import { defineConfig } from 'oxlint';
 
 export default defineConfig({

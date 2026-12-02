@@ -21,7 +21,7 @@ overrides:
 
 # WARNING (check later): GHSA-fc5q-39xc-vjpf (picomatch ReDoS through repeated
 # extglobs, <=4.0.7) has no fixed release (npm latest 4.0.7 on 2026-11-18).
-# It is reached only through @abyss/base-config > typescript-eslint >
+# It is reached only through @hungnh1812dev/base-config > typescript-eslint >
 # tinyglobby / fdir: lint time, globs from the repo's own config, no untrusted
 # input. Drop this when picomatch 4.0.8 or later is on npm: refresh the
 # lockfile so every picomatch 4 resolves to it (or add a scoped overrides entry

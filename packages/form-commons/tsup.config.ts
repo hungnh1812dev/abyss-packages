@@ -16,7 +16,7 @@ function toKebabCase(pascalName: string): string {
 }
 
 /**
- * One entry per component, published as `@abyss/form-commons/<name>` so apps
+ * One entry per component, published as `@hungnh1812dev/form-commons/<name>` so apps
  * can import (or dynamically import) a single component without the barrel.
  */
 function componentEntries(): Record<string, string> {

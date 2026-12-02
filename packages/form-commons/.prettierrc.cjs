@@ -1,1 +1,1 @@
-module.exports = require('@abyss/base-config/prettier').default;
+module.exports = require('@hungnh1812dev/base-config/prettier').default;

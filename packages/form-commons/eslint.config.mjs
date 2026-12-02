@@ -1,4 +1,4 @@
-import baseEslint from '@abyss/base-config/eslint';
+import baseEslint from '@hungnh1812dev/base-config/eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 

@@ -1,7 +1,7 @@
 /*
  * Tailwind v4 theme (tokens and themes: D23) for apps that compile their own Tailwind:
  *   @import 'tailwindcss';
- *   @import '@abyss/form-commons/theme.css';
+ *   @import '@hungnh1812dev/form-commons/theme.css';
  */
 @import './tokens.css';
 

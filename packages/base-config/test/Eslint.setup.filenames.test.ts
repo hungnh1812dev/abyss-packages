@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import baseEslint, { type FileNameRuleOptions } from '@abyss/base-config/eslint';
+import baseEslint, { type FileNameRuleOptions } from '@hungnh1812dev/base-config/eslint';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 

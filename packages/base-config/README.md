@@ -1,4 +1,4 @@
-# @abyss/base-config
+# @hungnh1812dev/base-config
 
 Shared Prettier, ESLint and Oxlint configs for every app and package in the
 Abyss monorepo. The shared configs hold only the rules all projects agree on.
@@ -13,34 +13,34 @@ consumer's `lint`, `typecheck`, `test` or `build`, and the root `pnpm format`
 and `pnpm format:check` build it first, so nothing needs a manual build.
 
 After a fresh clone, editor integrations (the ESLint and Prettier extensions)
-do not run turbo. Run `pnpm --filter @abyss/base-config build` once so they
+do not run turbo. Run `pnpm --filter @hungnh1812dev/base-config build` once so they
 find `dist/`.
 
 ## Exports
 
-| Export                        | Holds                                                                                                                                                                                                                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@abyss/base-config/prettier` | A Prettier `Config`: 100 columns, single quotes, semicolons, trailing commas, LF. Import-sort and Tailwind class-sort plugins, resolved by base-config so consumers install nothing for them.                                                                  |
-| `@abyss/base-config/eslint`   | `baseEslint({ tsconfigRootDir, ignores?, fileNames? })`, a flat config array: `@eslint/js` recommended, `typescript-eslint` `recommendedTypeChecked` with the project service, shared ignores, `_`-prefix unused vars, and the opt-in `abyss/file-names` rule. |
-| `@abyss/base-config/oxlint`   | An Oxlint config: `typescript` plugin, `correctness` as error, `suspicious` as warn, `_`-prefix unused vars, shared ignores.                                                                                                                                   |
+| Export                                | Holds                                                                                                                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@hungnh1812dev/base-config/prettier` | A Prettier `Config`: 100 columns, single quotes, semicolons, trailing commas, LF. Import-sort and Tailwind class-sort plugins, resolved by base-config so consumers install nothing for them.                                                                  |
+| `@hungnh1812dev/base-config/eslint`   | `baseEslint({ tsconfigRootDir, ignores?, fileNames? })`, a flat config array: `@eslint/js` recommended, `typescript-eslint` `recommendedTypeChecked` with the project service, shared ignores, `_`-prefix unused vars, and the opt-in `abyss/file-names` rule. |
+| `@hungnh1812dev/base-config/oxlint`   | An Oxlint config: `typescript` plugin, `correctness` as error, `suspicious` as warn, `_`-prefix unused vars, shared ignores.                                                                                                                                   |
 
 There is no React, Next, Jest or Prettier-as-lint rule in the base.
 
 ## Use in a project
 
-1. Add the dev dependency `"@abyss/base-config": "workspace:*"`, plus `eslint`,
+1. Add the dev dependency `"@hungnh1812dev/base-config": "workspace:*"`, plus `eslint`,
    `oxlint` and (for globals) `globals`.
 2. Prettier, in `.prettierrc.cjs`:
 
    ```js
-   module.exports = require('@abyss/base-config/prettier').default;
+   module.exports = require('@hungnh1812dev/base-config/prettier').default;
    ```
 
 3. ESLint, in `eslint.config.mjs`. Spread the base first, then add the local
    part:
 
    ```js
-   import baseEslint from '@abyss/base-config/eslint';
+   import baseEslint from '@hungnh1812dev/base-config/eslint';
    import globals from 'globals';
 
    export default [
@@ -57,7 +57,7 @@ There is no React, Next, Jest or Prettier-as-lint rule in the base.
    rules:
 
    ```ts
-   import baseOxlint from '@abyss/base-config/oxlint';
+   import baseOxlint from '@hungnh1812dev/base-config/oxlint';
    import { defineConfig } from 'oxlint';
 
    export default defineConfig({
@@ -104,12 +104,12 @@ missing word when required; a `use<Name>` file without a value export named
 
 ## Scripts
 
-| Script                                       | What it does                                                               |
-| -------------------------------------------- | -------------------------------------------------------------------------- |
-| `pnpm --filter @abyss/base-config build`     | `tsc` from `src` to `dist/`                                                |
-| `pnpm --filter @abyss/base-config test`      | Checks each export loads, formats as expected and resolves in each project |
-| `pnpm --filter @abyss/base-config lint`      | Oxlint, then ESLint                                                        |
-| `pnpm --filter @abyss/base-config typecheck` | `tsc` over `src`, `test` and the root config files                         |
+| Script                                               | What it does                                                               |
+| ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| `pnpm --filter @hungnh1812dev/base-config build`     | `tsc` from `src` to `dist/`                                                |
+| `pnpm --filter @hungnh1812dev/base-config test`      | Checks each export loads, formats as expected and resolves in each project |
+| `pnpm --filter @hungnh1812dev/base-config lint`      | Oxlint, then ESLint                                                        |
+| `pnpm --filter @hungnh1812dev/base-config typecheck` | `tsc` over `src`, `test` and the root config files                         |
 
 ## Gotchas
 
