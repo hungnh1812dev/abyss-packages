@@ -1,0 +1,3 @@
+# Module roots: one line per root, `<app> <folder glob>`; every matching folder is one module.
+# Repo tooling (`.changeset/`, `.github/`) is not a module: dot-folder docs are not indexed.
+packages packages/*
