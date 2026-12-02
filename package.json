@@ -18,7 +18,7 @@
     "format:staged": "turbo run build --filter=@hungnh1812dev/base-config --filter=@hungnh1812dev/form-commons --output-logs=errors-only && lint-staged",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "changeset publish"
+    "release": "test -n \"$CI$GITHUB_ACTIONS\" || { echo \"pnpm release publishes from CI only\" >&2; exit 1; }; changeset publish"
   },
   "keywords": [],
   "author": "",
