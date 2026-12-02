@@ -40,3 +40,6 @@ tasks/
 .agent-state/drafts/
 
 .agent-state-*
+
+# Local registry or token config
+.npmrc
