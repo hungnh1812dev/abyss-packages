@@ -44,21 +44,57 @@ alone need none.
 
 ## Release steps
 
-Only the `Release` workflow (`.github/workflows/release.yml`) publishes. It runs
-on every push to `main`, and by hand on `main`. `pnpm release` refuses to run
-outside CI, so nothing publishes from a developer machine.
+A release is a pull request, then one tag per package. Only the `Release`
+workflow (`.github/workflows/release.yml`) publishes, and only when a tag
+`<package>@<version>` is pushed (for example `base-config@0.2.0`). A push to
+`main` publishes nothing. `pnpm release` refuses to run outside CI, so nothing
+publishes from a developer machine.
 
 1. Merge `develop` into `main`.
-2. The workflow installs with the frozen lockfile and runs `build`, `lint`,
-   `typecheck` and `test`. Any failure stops the run.
-3. With pending changesets, it opens or updates the `Version Packages` pull
-   request (branch `changeset-release/main`) that bumps versions and writes
-   changelogs.
-4. Merge that pull request. The workflow publishes every package whose version
-   is not yet in the registry, creates the `<package>@<version>` tags and one
-   GitHub release per published package.
+2. The `Version Packages` workflow (`.github/workflows/version-packages.yml`) opens or
+   updates the `Version Packages` pull request (branch
+   `changeset-release/main`) when changesets are pending. It bumps versions and
+   writes changelogs; nothing is published.
+3. Review and merge that pull request. The new versions are now on `main`;
+   still nothing is published.
+4. On an up-to-date `main`, create one tag per bumped package, with the version
+   now in that package's `package.json`. Check each tag locally first:
+
+   ```sh
+   git checkout main
+   git pull
+   git tag base-config@0.2.0
+   pnpm release base-config@0.2.0 --dry-run
+   ```
+
+5. Push the tags one per `git push`, a dependency before the packages that
+   depend on it (`base-config` before `form-commons`):
+
+   ```sh
+   git push origin base-config@0.2.0
+   git push origin form-commons@0.2.0
+   ```
+
+6. Each pushed tag starts the `Release` workflow: install with the frozen
+   lockfile, `build`, `lint`, `typecheck` and `test`, then the tag checks, the
+   publish of that one package and its GitHub release. Any failure stops the
+   run.
 
 The workflow uses only the built-in `GITHUB_TOKEN`; no personal token or secret.
+
+### First release
+
+The first release needs no changeset and no release pull request. On `main`,
+tag and push the versions already in the manifests: `base-config@0.1.0`, then
+`form-commons@0.1.0`.
+
+### After a failed run
+
+- Failed before the publish: fix on `develop`, ship it through steps 1 to 3
+  with a new version, and tag that new version.
+- Failed after the publish: re-run the workflow from GitHub; it skips the
+  version already in the registry.
+- Never move, delete and re-push, or reuse a pushed tag.
 
 ## Back-merge after a release
 
@@ -80,10 +116,13 @@ Done by the repository owner on GitHub:
 - Settings, Actions, General, Workflow permissions: allow GitHub Actions to
   create and approve pull requests (needed for the release pull request).
 - Create the `main` branch. Branch protection on `main` must let the
-  `GITHUB_TOKEN` push the `changeset-release/main` branch and tags.
+  `GITHUB_TOKEN` push the `changeset-release/main` branch. Tags are pushed by
+  the maintainer, never by `GITHUB_TOKEN`.
 - Pull requests opened by `GITHUB_TOKEN` do not trigger other workflows, so the
-  release pull request is checked by the quality gate when it is merged, not
-  when it is opened.
+  release pull request is checked by the quality gate when its version is
+  tagged, not when it is opened or merged.
+- Anyone who can push tags can start the `Release` workflow; the tag checks
+  limit what a tag can publish to a version already merged to `main`.
 
 ## Installing the packages in another project
 
