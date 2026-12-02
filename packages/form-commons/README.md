@@ -5,6 +5,15 @@ blocks for react-hook-form, and the design tokens. Consumers import from
 `dist/` only (run `pnpm --filter @hungnh1812dev/form-commons build`, or let Turborepo
 build it first through `^build`).
 
+## Install
+
+Add the registry for the scope to `.npmrc` (token with `read:packages`; see the
+root README), then:
+
+```sh
+pnpm add @hungnh1812dev/form-commons
+```
+
 ## Exports
 
 | Import                                    | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

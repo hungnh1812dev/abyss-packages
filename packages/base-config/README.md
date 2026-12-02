@@ -16,6 +16,15 @@ After a fresh clone, editor integrations (the ESLint and Prettier extensions)
 do not run turbo. Run `pnpm --filter @hungnh1812dev/base-config build` once so they
 find `dist/`.
 
+## Install
+
+Add the registry for the scope to `.npmrc` (token with `read:packages`; see the
+root README), then:
+
+```sh
+pnpm add -D @hungnh1812dev/base-config
+```
+
 ## Exports
 
 | Export                                | Holds                                                                                                                                                                                                                                                          |
