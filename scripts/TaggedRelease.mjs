@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 // Publishes the one package a release tag names (docs/flows/package-release/SPEC.md D9).
 // Usage: node scripts/TaggedRelease.mjs <pkg>@<x.y.z> [--dry-run]
+// Also the owner of the release tag rules scripts/ReleaseTags.mjs reuses (D10).
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-const PACKAGES_DIR = "packages";
-const MAIN_BRANCH = "main";
-const REMOTE = "origin";
+export const PACKAGES_DIR = "packages";
+export const MAIN_BRANCH = "main";
+export const REMOTE = "origin";
 const TAG_PATTERN = /^([a-z0-9][a-z0-9._-]*)@(\d+\.\d+\.\d+)$/;
 const DRY_RUN_FLAG = "--dry-run";
 const REGISTRY_NOT_FOUND_CODE = "E404";
-const DEPENDENCY_FIELDS = ["dependencies", "peerDependencies"];
+export const DEPENDENCY_FIELDS = ["dependencies", "peerDependencies"];
 
 const MESSAGES = {
-  usage: `usage: pnpm release <pkg>@<x.y.z> [${DRY_RUN_FLAG}]`,
+  usage: `usage: node scripts/TaggedRelease.mjs <pkg>@<x.y.z> [${DRY_RUN_FLAG}]`,
   ciGuard:
     "ci guard: publishing runs from CI only (set CI or GITHUB_ACTIONS), or use --dry-run",
   tagForm: (tag) => `tag form: "${tag}" is not <pkg>@<x.y.z>`,
@@ -31,13 +33,17 @@ const MESSAGES = {
     `workspace dependency: ${dep}@${version} is not in the registry; tag and publish it first`,
 };
 
-class ReleaseCheckError extends Error {}
+export class ReleaseCheckError extends Error {}
 
 function fail(message) {
   throw new ReleaseCheckError(message);
 }
 
-function run(command, args, { allowFailure = false, showOutput = false } = {}) {
+export function run(
+  command,
+  args,
+  { allowFailure = false, showOutput = false } = {},
+) {
   try {
     const stdio = showOutput ? "inherit" : ["ignore", "pipe", "pipe"];
     return {
@@ -50,7 +56,7 @@ function run(command, args, { allowFailure = false, showOutput = false } = {}) {
   }
 }
 
-function git(...args) {
+export function git(...args) {
   return run("git", args).out.trim();
 }
 
@@ -63,7 +69,7 @@ function readManifestAt(commit, folder) {
   return result.ok ? JSON.parse(result.out) : null;
 }
 
-function listWorkspacePackagesAt(commit) {
+export function listWorkspacePackagesAt(commit) {
   const folders = git("ls-tree", "--name-only", `${commit}:${PACKAGES_DIR}`)
     .split("\n")
     .filter(Boolean);
@@ -78,8 +84,12 @@ function parseTag(tag) {
   return { shortName: match[1], version: match[2] };
 }
 
-function shortNameOf(packageName) {
+export function shortNameOf(packageName) {
   return packageName.replace(/^@[^/]+\//, "");
+}
+
+export function formatTag(packageName, version) {
+  return `${shortNameOf(packageName)}@${version}`;
 }
 
 function resolveTaggedCommit(tag) {
@@ -241,13 +251,17 @@ function main() {
   console.log(`github release: ${tag} created`);
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(
-    error instanceof ReleaseCheckError
-      ? error.message
-      : `release failed: ${error.message}`,
-  );
-  process.exit(1);
+export function runAsScript(entry) {
+  try {
+    entry();
+  } catch (error) {
+    console.error(
+      error instanceof ReleaseCheckError
+        ? error.message
+        : `release failed: ${error.message}`,
+    );
+    process.exit(1);
+  }
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) runAsScript(main);

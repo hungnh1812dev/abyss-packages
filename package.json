@@ -18,7 +18,7 @@
     "format:staged": "turbo run build --filter=@hungnh1812dev/base-config --filter=@hungnh1812dev/form-commons --output-logs=errors-only && lint-staged",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "node scripts/TaggedRelease.mjs"
+    "release": "node scripts/ReleaseTags.mjs"
   },
   "keywords": [],
   "author": "",
