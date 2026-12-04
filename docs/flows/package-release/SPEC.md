@@ -11,29 +11,32 @@ Every package under `packages/` (today `base-config` and `form-commons`) is
 published to the GitHub Packages npm registry (`npm.pkg.github.com`) of the
 repository `hungnh1812dev/abyss-packages`, so other projects install it with
 a version range instead of copying the code. Versions are managed with
-changesets, one version per package. Publishing happens only from GitHub
-Actions, started by a release tag the maintainer pushes, never from a
-developer machine.
+changesets, one version per package. The maintainer applies the versions and
+creates the release tags on `main` from a developer machine; publishing
+happens only from GitHub Actions, started by a pushed release tag, never
+from a developer machine.
 
 Users of this flow:
 
 - **Maintainer:** adds a changeset with each package change, merges
-  `develop` into `main`, reviews and merges the release pull request, then
-  creates and pushes one release tag per package to publish.
+  `develop` into `main`, runs `changeset version` on `main` and checks the
+  bumps, commits them, runs `pnpm release` to create one release tag per
+  bumped package, then pushes `main` and the tags.
 - **Consumer project:** installs a published package from GitHub Packages.
 
 Out of scope: publishing to npmjs.com, container images (GHCR images), a
-pull-request CI workflow for `develop`, prereleases (`changeset pre`),
-snapshot releases, a workflow that creates release tags, and automatic merge
-of `main` back into `develop` (see D7).
+pull-request CI workflow for `develop`, a release pull request or any
+workflow that versions packages, prereleases (`changeset pre`), snapshot
+releases, a workflow that creates or pushes release tags, and automatic
+merge of `main` back into `develop` (see D7).
 
 ## Branches
 
 - `develop` is the default branch; feature branches merge into it, each with
   its changeset files.
-- `main` is the release branch; it receives `develop` and the release pull
-  request. Only the release workflow publishes, and only a version whose
-  release tag points at a commit on `main` (D9).
+- `main` is the release branch; it receives `develop` and the maintainer's
+  version commit (D4). Only the release workflow publishes, and only a
+  version whose release tag points at a commit on `main` (D9).
 
 ## Decisions
 
@@ -57,74 +60,76 @@ own version (no `fixed` or `linked` groups). `.changeset/config.json`:
 `@changesets/cli/changelog` (no extra dependency, no token), the root
 workspace package never versioned or published. Each package keeps its
 `CHANGELOG.md`, written by `changeset version`. The first release publishes
-the versions now in the manifests (`0.1.0`) without a changeset: the
-maintainer pushes the tags `base-config@0.1.0`, then `form-commons@0.1.0`
-(D9).
+the versions now in the manifests (`0.1.0`) without a changeset: on `main`,
+`pnpm release` (D10) creates `base-config@0.1.0` and `form-commons@0.1.0`,
+and the maintainer pushes them in the order it prints.
 
-**D4 Workflows and triggers.** Two workflows, neither runs by hand (no
-`workflow_dispatch`; decided by the user, 2026-12-02):
+**D4 Versioning on main and the release workflow.** Versions are applied on
+the maintainer's machine, not in CI (decided by the user, 2026-12-04): after
+merging `develop` into `main`, the maintainer runs `pnpm version-packages`
+(`changeset version`) on `main`, checks the major, minor or patch bump of
+each changed package in the diff, commits the result on `main` (the version
+commit) and creates the release tags with `pnpm release` (D10). No workflow
+versions packages and there is no release pull request.
 
-- **Version workflow**, `.github/workflows/version-packages.yml`, on every
-  push to `main`. It runs `changesets/action` with `version` only (no
-  `publish` input), so it never publishes: with pending changeset files on
-  `main` it opens or updates the release pull request (branch
-  `changeset-release/main`, title `Version Packages`) that runs
-  `changeset version`; with none it does nothing. The release pull request
-  stays on `main` (decided by the user, 2026-12-02).
-- **Release workflow**, `.github/workflows/release.yml`, only on a push of a
-  tag matching `*@*` (no branch push, no other event; decided by the user,
-  2026-12-02). It runs the quality gate (D5), then the root `release` script
-  for that tag (D9), which publishes that one package and creates its GitHub
-  release.
+One workflow, `.github/workflows/release.yml`, only on a push of a tag
+matching `*@*` (no branch push, no `workflow_dispatch`, no other event;
+decided by the user, 2026-12-02). It runs the quality gate (D5), then
+`scripts/TaggedRelease.mjs` for that tag (D9), which publishes that one
+package and creates its GitHub release.
 
 Release tags are per package, `<pkg>@<version>`: `<pkg>` is the package
 name without its scope (the folder name under `packages/`, e.g.
-`base-config`), `<version>` is `x.y.z` (e.g. `base-config@0.2.0`). The
-maintainer creates and pushes each tag by hand on `main`, after the release
-pull request that set that version is merged (decided by the user,
-2026-12-02). Neither changesets nor any workflow creates tags
-(`changeset publish` is not used), and the repository's `release-tag` skill
-does not tag or release these packages: it is built for `v*` repo tags and
-app tags through a `scripts/release.sh` that this repository does not have.
+`base-config`), `<version>` is `x.y.z` (e.g. `base-config@0.2.0`). Only
+`pnpm release` (D10) creates them, on `main`, for versions the version
+commit set; no workflow creates or pushes tags, `changeset tag` and
+`changeset publish` are not used (their tags carry the scope, which the
+`*@*` filter and ruleset do not match), and the repository's `release-tag`
+skill does not tag or release these packages: it is built for `v*` repo
+tags and app tags through a `scripts/release.sh` that this repository does
+not have.
 
-GitHub starts no workflow for tags pushed more than three at a time in one
-push, so tags are pushed one per `git push`.
+The maintainer pushes `main` first, then each tag with its own `git push`
+(GitHub starts no workflow for more than three tags in one push), a
+workspace dependency's tag before the tags of the packages that depend on
+it, waiting for the dependency's release run to finish (D9 check 6).
 
 **D5 Quality gate before publish.** The release job installs with the frozen
 lockfile, then runs the root `build`, `lint`, `typecheck` and `test` scripts
 on the tagged commit before the `release` script. Any failure stops the run:
 nothing is published. The root `test` script runs `turbo run test` (every
-package's `test` script). The version workflow runs no gate; the release pull
-request is gated when its version is tagged.
+package's `test` script). The version commit is gated when its versions are
+tagged; nothing gates it before.
 
-**D6 Credentials and permissions.** Both workflows use only the built-in
-`GITHUB_TOKEN`; no personal access token, no repository secret. Workflow
-level permissions are empty in both. The version job alone gets
-`contents: write` (release branch) and `pull-requests: write` (release pull
-request); the release job alone gets `contents: write` (GitHub release) and
-`packages: write` (publish). The registry token reaches npm only through the
-`.npmrc` that `actions/setup-node` writes (`registry-url`, `scope` from D2,
+**D6 Credentials and permissions.** The release workflow uses only the
+built-in `GITHUB_TOKEN`; no personal access token, no repository secret.
+Workflow level permissions are empty; the release job alone gets
+`contents: write` (GitHub release) and `packages: write` (publish). The
+registry token reaches npm only through the `.npmrc` that
+`actions/setup-node` writes (`registry-url`, `scope` from D2,
 `NODE_AUTH_TOKEN`); the `gh` CLI gets it as `GH_TOKEN`. Every third-party
-action is pinned to a full commit SHA, with the version in a comment. Both
-jobs run only on the repository `hungnh1812dev/abyss-packages` (never on a
-fork). Concurrency: one version run at a time on `main`, and one release run
-at a time per tag; no cancel of a running publish.
+action is pinned to a full commit SHA, with the version in a comment. The
+job runs only on the repository `hungnh1812dev/abyss-packages` (never on a
+fork). Concurrency: one release run at a time per tag; no cancel of a
+running publish.
 
-**D7 Back-merge after a release.** After each release (the release pull
-request merged and its tags published), the maintainer merges `main` into
+**D7 Back-merge after a release.** After each release (the version commit
+pushed to `main` and its tags published), the maintainer merges `main` into
 `develop` by hand, so `develop` has the new versions and changelogs before
-the next release; skipping it makes the next release pull request conflict.
-No workflow automates it (decided by the user, 2026-12-02). The root
-`README.md` holds the step.
+the next release; skipping it makes the next merge of `develop` into `main`
+conflict on the manifests and changelogs. No workflow automates it (decided
+by the user, 2026-12-02). The root `README.md` holds the step.
 
 **D8 Toolchain in CI.** Node comes from `.nvmrc` (`node-version-file`).
 pnpm is 12.25.1 or later, taken from `devEngines.packageManager` in the root
-`package.json`, the only place the version is set; neither workflow holds a
+`package.json`, the only place the version is set; the workflow holds no
 second version literal for either tool.
 
-**D9 Tagged release.** The root `release` script runs
-`scripts/TaggedRelease.mjs <tag> [--dry-run]` (Node built-ins only, no new
-dependency), the one owner of "publish the package a tag names". It reads
+**D9 Tagged release.** `scripts/TaggedRelease.mjs <tag> [--dry-run]` (Node
+built-ins only, no new dependency), run by the release workflow with `node`
+directly, is the one owner of "publish the package a tag names" and of the
+release tag rules (tag form, package lookup, manifest at a commit) that D10
+reuses. It reads
 the tagged commit and its manifests from git (`<tag>^{commit}`), so the tag
 must exist in the local clone and the working tree is not used. In order,
 each failure exits non-zero with one line naming the check, before anything
@@ -153,7 +158,33 @@ is published:
 
 `--dry-run` runs checks 2 to 5, skips the registry checks (6, and the lookup
 of 7) and steps 7 and 8, and prints the package, version and the release
-notes it would use; it needs no token and runs anywhere.
+notes it would use; it needs no token and runs anywhere
+(`node scripts/TaggedRelease.mjs <tag> --dry-run`).
+
+**D10 Release tags.** The root `release` script runs
+`scripts/ReleaseTags.mjs` (Node built-ins only, no new dependency; takes no
+argument), the one owner of "create the release tags of the new versions on
+`main`". It builds each tag and finds each package through the D9 rules,
+never a second copy of them. In order, each failure exits non-zero with one
+line naming the check, before any tag is created:
+
+1. Branch: the current branch is `main`.
+2. Clean: no staged, unstaged or untracked change (`git status --porcelain`
+   prints nothing).
+3. Versions applied: `.changeset/` holds no pending changeset file (a `.md`
+   file other than `README.md`); otherwise it asks to run
+   `pnpm version-packages` and commit first.
+4. Up to date: after fetching `main` and the tags from `origin`,
+   `origin/main` is an ancestor of `HEAD` (local `main` is neither behind
+   nor diverged).
+
+Then, for each public workspace package at `HEAD`, it takes the tag
+`<pkg>@<version>` of its manifest version and skips it when that tag already
+exists; it creates each remaining tag as an annotated tag on `HEAD`. It
+prints the tags created, then the push commands in order: `git push origin
+main`, then one `git push origin <tag>` per tag, a workspace dependency's tag
+before the tags that depend on it, with a line to wait for that release run
+first. It pushes nothing. With no tag to create it says so and exits 0.
 
 ## Acceptance criteria
 
@@ -174,40 +205,46 @@ notes it would use; it needs no token and runs anywhere.
    `pnpm changeset status` lists the pending bumps; `pnpm changeset version`
    bumps only the packages named, each on its own version, and writes their
    `CHANGELOG.md` (checked in a scratch copy, not committed).
-5. `.github/workflows/version-packages.yml` runs only on push to `main` and
-   `.github/workflows/release.yml` only on push of a `*@*` tag; neither has
-   `workflow_dispatch` or another trigger; both follow D4, D5, D6 and D8 and
-   pass a workflow lint (`actionlint` when available, else a YAML parse and
-   the review of D6).
+5. `.github/workflows/release.yml` is the only workflow; it runs only on
+   push of a `*@*` tag, has no `workflow_dispatch` or other trigger, follows
+   D4, D5, D6 and D8 and passes a workflow lint (`actionlint` when
+   available, else a YAML parse and the review of D6).
 6. After the user merges it to `main` (manual check on GitHub, outside the
-   checklist): a merge with a changeset opens the `Version Packages` pull
-   request and publishes nothing; pushing `base-config@0.1.0`, then
-   `form-commons@0.1.0` publishes each package to GitHub Packages, linked to
-   the repository, with one GitHub release per tag; after a release pull
-   request is merged, pushing the tag of a bumped package publishes that
-   package only.
+   checklist): a push to `main` starts no workflow; pushing
+   `base-config@0.1.0`, then `form-commons@0.1.0` publishes each package to
+   GitHub Packages, linked to the repository, with one GitHub release per
+   tag; after a version commit, pushing the tag of a bumped package
+   publishes that package only.
 7. The root `README.md` explains: adding a changeset, the release steps of
-   D4 (release pull request, then one tag per package, one tag per push,
-   dependencies first), D7's back-merge, the one-time repository settings
-   below, and how a consumer project installs the packages (`.npmrc` scope
-   line for the registry and a token with `read:packages`). Each package
-   README shows its install command with the D2 name.
-8. `pnpm release <tag> --dry-run` (no token, no `CI` needed) passes for the
-   tag of each package's current version on a commit of `main`, and fails
-   with a one-line message for: a malformed tag, an unknown or private
-   package, a version that differs from the manifest, and a commit not on
-   `origin/main`. Without `--dry-run` and with `CI` and `GITHUB_ACTIONS`
-   unset it exits non-zero before any check or registry call.
+   D4 and D10 (merge `develop` into `main`, `pnpm version-packages` and the
+   bump check, the version commit, `pnpm release`, push `main`, then one tag
+   per push, dependencies first), D7's back-merge, the one-time repository
+   settings below, and how a consumer project installs the packages
+   (`.npmrc` scope line for the registry and a token with `read:packages`).
+   Each package README shows its install command with the D2 name.
+8. `node scripts/TaggedRelease.mjs <tag> --dry-run` (no token, no `CI`
+   needed) passes for the tag of each package's current version on a commit
+   of `main`, and fails with a one-line message for: a malformed tag, an
+   unknown or private package, a version that differs from the manifest,
+   and a commit not on `origin/main`. Without `--dry-run` and with `CI` and
+   `GITHUB_ACTIONS` unset it exits non-zero before any check or registry
+   call.
+9. `pnpm release` on an up-to-date, clean `main` with no pending changeset
+   creates one annotated tag on `HEAD` per public package whose manifest
+   version has no tag yet (both `0.1.0` tags on the first run), skips
+   packages already tagged, pushes nothing, and prints the push commands
+   with `base-config`'s tag before `form-commons`'s; a second run creates
+   nothing. It fails with one line and creates no tag: on a branch other
+   than `main`, with a dirty working tree, with a pending changeset file,
+   and when `main` is behind or diverged from `origin/main`.
 
 ## One-time repository settings (user, on GitHub)
 
-- Settings → Actions → General → Workflow permissions: allow GitHub Actions
-  to create and approve pull requests (needed for the release pull request).
-- A `main` branch exists; branch protection on `main` must let the
-  `GITHUB_TOKEN` push the `changeset-release/main` branch.
-- Pull requests opened by `GITHUB_TOKEN` do not trigger other workflows; the
-  release pull request is checked by the quality gate of D5 when its version
-  is tagged, not when it is opened or merged.
+- A `main` branch exists; the maintainer can push the version commit to
+  `main` directly (branch protection, if any, allows the maintainer's
+  push).
+- The setting that lets GitHub Actions create and approve pull requests is
+  no longer needed by this flow and may be turned off.
 - Anyone who can push tags can start the release workflow. The workflow and
   `scripts/TaggedRelease.mjs` run from the tagged commit, so the D9 checks
   catch mistakes but do not bound a hostile tag: a tag on a commit whose
@@ -220,8 +257,10 @@ notes it would use; it needs no token and runs anywhere.
 
 Tier 1 only (no stack, no e2e): the root commands of criterion 2, `pnpm pack`
 inspection, the changesets commands in a scratch copy, the dry runs of
-criterion 8 (with throwaway local tags, deleted after), and the workflow lint
-and review. qc runs these tier 1 CLI checks; security-qc reviews REL-2,
-REL-3, REL-4, TR-1 and TR-2 statically (permissions, pinning, token handling,
-the CI guard and tag checks). No browser, e2e or stack check applies.
+criterion 8 (with throwaway local tags, deleted after), the `pnpm release`
+runs of criterion 9 (in a scratch clone with a local bare repository as
+`origin`, never the real remote), and the workflow lint and review. qc runs
+these tier 1 CLI checks; security-qc reviews REL-2, REL-3, REL-4, TR-1, TR-2,
+TR-4 and TR-5 statically (permissions, pinning, token handling, the CI guard
+and tag checks). No browser, e2e or stack check applies.
 Criterion 6 is the user's check on GitHub after the merge.

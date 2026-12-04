@@ -2,6 +2,29 @@
 
 Changes to this flow's SPEC.md, FLOW.md and RULES.md, newest first.
 
+## 2026-12-04 - Version and tag locally on main
+
+Asked by the user (tag-release reopened): a simpler release flow; versions
+and tags made on the maintainer's machine, GitHub Actions releases each
+package from its tag.
+
+- D4 rewritten: no version workflow and no release pull request; the
+  maintainer runs `changeset version` on `main`, commits the version commit
+  and creates the tags with `pnpm release`; push order (`main`, then one tag
+  per push, dependencies first) moved here.
+- D10 added: `scripts/ReleaseTags.mjs`, run by the root `release` script,
+  creates the missing tags of the versions at `HEAD` after branch, clean
+  tree, pending-changeset and up-to-date checks; it pushes nothing.
+- D9: run by the workflow with `node` directly (the root `release` script
+  now runs D10); it owns the tag rules D10 reuses. Checks unchanged
+  (main-ancestry check 5 kept), as is the `*@*` tag ruleset.
+- Objective, out of scope, Branches, D3 (first release), D5, D6 (one
+  workflow), D7, D8, criteria 5 to 8, new criterion 9, one-time settings
+  (no Actions pull-request setting; maintainer pushes `main`) and
+  Verification follow.
+- FLOW steps 2 to 5, first release, failed-run recovery and the tooling
+  table; RULES PR-5 and PR-9 amended.
+
 ## 2026-12-04 - Tag ruleset is the publish boundary
 
 Asked by the user (TR-A-security#1): name the `*@*` tag ruleset.
