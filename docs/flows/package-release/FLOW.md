@@ -8,12 +8,14 @@ Requirements and decisions: [SPEC.md](SPEC.md). Rules: [RULES.md](RULES.md).
 
 Release tooling outside the modules below (repo root, not module roots):
 
-| Path                            | Role in this flow                                                            |
-| ------------------------------- | ---------------------------------------------------------------------------- |
-| `.changeset/`                   | Changesets config (D3) and the pending changeset files                       |
-| `.github/workflows/release.yml` | Release workflow (D4, D5, D6, D8)                                            |
-| `package.json` (root)           | `changeset`, `version-packages`, `release` and `test` scripts; stays private |
-| `README.md` (root)              | Release and install guide (criterion 7)                                      |
+| Path                            | Role in this flow                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| `.changeset/`                   | Changesets config (D3) and the pending changeset files                             |
+| `.github/workflows/release.yml` | Release workflow: publishes on a pushed release tag (D4, D5, D6, D8)               |
+| `scripts/TaggedRelease.mjs`     | Checks a release tag and publishes its one package; owns the tag rules (D9)        |
+| `scripts/ReleaseTags.mjs`       | Creates the release tags of the new versions on `main`, run locally (D10)          |
+| `package.json` (root)           | `changeset`, `version-packages`, `release` (D10) and `test` scripts; stays private |
+| `README.md` (root)              | Release and install guide (criterion 7)                                            |
 
 ## Modules
 
@@ -35,18 +37,33 @@ Release tooling outside the modules below (repo root, not module roots):
    minor, major) and a summary. The changeset file is committed with the
    change and merged into `develop`.
 2. **Ship to main.** The maintainer merges `develop` into `main`.
-3. **Release pull request.** The push to `main` starts the release workflow
-   (D4): quality gate (D5), then, with pending changesets, it opens or
-   updates the `Version Packages` pull request on `main`.
-4. **Publish.** The maintainer reviews and merges the release pull request.
-   The new push to `main` runs the workflow again: quality gate, then
-   `changeset publish` publishes the bumped packages to GitHub Packages,
-   pushes the `<package name>@<version>` tags and creates the GitHub
-   releases.
-5. **Back-merge.** The maintainer merges `main` into `develop` by hand (D7).
-6. **Consume.** A consumer project maps the D2 scope to
+   No workflow runs on this push.
+3. **Version.** On `main`, the maintainer runs `pnpm version-packages`
+   (D4), checks in the diff the major, minor or patch bump of each changed
+   package and its changelog, and commits the result (the version commit).
+   Nothing is pushed or published yet.
+4. **Tag.** The maintainer runs `pnpm release` (D10): it checks `main`,
+   creates one tag `<pkg>@<version>` per package whose new version has no
+   tag, and prints the push commands.
+5. **Push.** The maintainer pushes `main`, then each tag with its own
+   `git push origin <tag>`, in the printed order: a workspace dependency's
+   tag first (`base-config` before `form-commons`), waiting for its release
+   run to finish before pushing the dependent tag (D4).
+6. **Publish.** Each pushed tag starts the release workflow: quality gate
+   (D5), then the tag checks of D9, `pnpm publish` of that package to GitHub
+   Packages and its GitHub release.
+7. **Back-merge.** The maintainer merges `main` into `develop` by hand (D7).
+8. **Consume.** A consumer project maps the D2 scope to
    `https://npm.pkg.github.com` in its `.npmrc`, with a token that has
    `read:packages`, and installs the package.
 
-First release: the first workflow run on `main` with no pending changeset
-publishes the versions already in the manifests (D3).
+First release: on `main`, with no changeset and no version commit, the
+maintainer runs `pnpm release`, which tags `base-config@0.1.0` and
+`form-commons@0.1.0`, then pushes `main` and the two tags in that order (D3).
+
+A failed release run: a run that failed before its publish (gate or a D9
+check) is fixed on `develop` with a changeset and shipped through steps 2 to
+5 as a new version. A dependent's run that stopped at D9 check 6 because the
+dependency was not yet published, or a run that failed after its publish, is
+re-run from GitHub (D9 step 7 skips the published version). A pushed tag is
+never moved or reused (PR-9).
