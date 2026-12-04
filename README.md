@@ -121,8 +121,12 @@ Done by the repository owner on GitHub:
 - Pull requests opened by `GITHUB_TOKEN` do not trigger other workflows, so the
   release pull request is checked by the quality gate when its version is
   tagged, not when it is opened or merged.
-- Anyone who can push tags can start the `Release` workflow; the tag checks
-  limit what a tag can publish to a version already merged to `main`.
+- Anyone who can push tags can start the `Release` workflow. The workflow and
+  `scripts/TaggedRelease.mjs` run from the tagged commit, so the tag checks
+  catch mistakes but do not bound a hostile tag. The boundary is a repository
+  tag ruleset on `*@*` (in place, set up by the owner): only the maintainer
+  may create matching tags, and update and delete are blocked, so tags are
+  never moved or deleted.
 
 ## Installing the packages in another project
 
