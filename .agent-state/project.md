@@ -10,7 +10,7 @@ High-risk paths: .github/workflows/ (publish token and permissions), .changeset/
 Stack: pnpm 12.25.1+ workspace, turbo 2, changesets (to be added), GitHub Actions, GitHub Packages npm registry (npm.pkg.github.com)
 Owner and scope: GitHub repo hungnh1812dev/abyss-packages (origin git@github.com:hungnh1812dev/abyss-packages.git); npm scope @hungnh1812dev (packages @hungnh1812dev/base-config, @hungnh1812dev/form-commons; the repo's current names @abyss-packages/* and @abyss/* are replaced)
 QC: recommended set, see features.md Decisions
-Release flow: develop is the default branch; main is the release branch; changesets release PR on main, publish on merge
+Release flow: develop is the default branch; main is the release branch; on main the maintainer runs pnpm version-packages and pnpm release (creates the per-package tags locally), pushes main and each tag; a pushed <pkg>@<version> tag publishes
 Versioning: changesets, independent per package
 Commands:
 - install / build / type-check / unit test / integration test / format / dependency audit / run app: install `pnpm install`; build `pnpm build`; type-check `pnpm typecheck`; lint `pnpm lint`; format check `pnpm format:check`; unit test `pnpm test` (root script added by REL-1); dependency audit `pnpm audit --prod --audit-level high`; run app n/a
