@@ -10,6 +10,7 @@ import {
   formatTag,
   git,
   listWorkspacePackagesAt,
+  parseTag,
   run,
   runAsScript,
 } from "./TaggedRelease.mjs";
@@ -96,9 +97,12 @@ function createMissingTags() {
   const manifests = listWorkspacePackagesAt(HEAD)
     .map(({ manifest }) => manifest)
     .filter((manifest) => !manifest.private);
+  const tags = sortByDependencies(manifests).map((manifest) =>
+    formatTag(manifest.name, manifest.version),
+  );
+  tags.forEach(parseTag);
   const created = [];
-  for (const manifest of sortByDependencies(manifests)) {
-    const tag = formatTag(manifest.name, manifest.version);
+  for (const tag of tags) {
     if (tagExists(tag)) continue;
     git("tag", "--annotate", "--message", tag, tag, HEAD);
     created.push(tag);

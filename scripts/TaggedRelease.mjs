@@ -78,7 +78,7 @@ export function listWorkspacePackagesAt(commit) {
     .filter((entry) => entry.manifest);
 }
 
-function parseTag(tag) {
+export function parseTag(tag) {
   const match = TAG_PATTERN.exec(tag ?? "");
   if (!match) fail(MESSAGES.tagForm(tag));
   return { shortName: match[1], version: match[2] };
