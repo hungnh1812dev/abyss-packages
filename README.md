@@ -15,18 +15,18 @@ Packages are versioned independently with [changesets](https://github.com/change
 
 Run from the repository root.
 
-| Command                 | Does                                                   |
-| ----------------------- | ------------------------------------------------------ |
-| `pnpm install`          | Installs the workspace                                 |
-| `pnpm build`            | Builds every package                                   |
-| `pnpm lint`             | Lints every package                                    |
-| `pnpm typecheck`        | Type-checks every package                              |
-| `pnpm test`             | Runs every package's tests                             |
-| `pnpm format`           | Formats the repository (run before every commit)       |
-| `pnpm format:check`     | Checks formatting                                      |
-| `pnpm changeset`        | Creates a changeset                                    |
-| `pnpm version-packages` | Applies changesets (release step 2, on `main`)         |
-| `pnpm release`          | Creates the release tags locally and prints the pushes |
+| Command                 | Does                                                       |
+| ----------------------- | ---------------------------------------------------------- |
+| `pnpm install`          | Installs the workspace                                     |
+| `pnpm build`            | Builds every package                                       |
+| `pnpm lint`             | Lints every package                                        |
+| `pnpm typecheck`        | Type-checks every package                                  |
+| `pnpm test`             | Runs every package's tests                                 |
+| `pnpm format`           | Formats the repository (run before every commit)           |
+| `pnpm format:check`     | Checks formatting                                          |
+| `pnpm changeset`        | Creates a changeset                                        |
+| `pnpm version-packages` | Applies changesets (release step 2, on `main`)             |
+| `pnpm release`          | Creates the release tags locally and prints the next steps |
 
 ## Adding a changeset
 
@@ -45,11 +45,12 @@ alone need none.
 
 ## Release steps
 
-A release is a version commit on `main`, then one tag per package. Only the
-`Release` workflow (`.github/workflows/release.yml`) publishes, and only when a
-tag `<package>@<version>` is pushed (for example `base-config@0.2.0`). A push to
-`main` publishes nothing. The maintainer creates the tags locally with
-`pnpm release`, which never pushes.
+A release is a version commit on `main`, one tag per package, then one GitHub
+release per tag. Only the `Release` workflow (`.github/workflows/release.yml`)
+publishes, and only when a GitHub release is published for a tag
+`<package>@<version>` (for example `base-config@0.2.0`). Pushing `main` or a tag
+publishes nothing. The maintainer creates the tags locally with `pnpm release`,
+which never pushes and creates no release.
 
 1. Merge `develop` into `main`.
 2. On `main`, run `pnpm version-packages`. It bumps versions and writes
@@ -57,40 +58,55 @@ tag `<package>@<version>` is pushed (for example `base-config@0.2.0`). A push to
    package got the right major, minor or patch bump and its changelog entry.
 3. Commit the result (the version commit). Nothing is pushed or published yet.
 4. Run `pnpm release`. It checks `main`, creates one tag `<package>@<version>`
-   for each package whose new version has no tag, and prints the push
-   commands. To check a tag by hand first, optionally run
+   for each package whose new version has no tag (the tag message holds that
+   version's changelog section), and prints the push and release commands. To
+   check a tag by hand first, optionally run
    `node scripts/TaggedRelease.mjs <package>@<version> --dry-run`.
-5. Push `main`, then the tags one per `git push`, in the printed order: a
-   dependency before the packages that depend on it (`base-config` before
-   `form-commons`). Wait for a dependency's `Release` run to finish before
-   pushing the dependent tag:
+5. Push `main`, then the new tags by name in one push (never `--tags`):
 
    ```sh
    git push origin main
-   git push origin base-config@0.2.0
-   git push origin form-commons@0.2.0
+   git push origin base-config@0.2.0 form-commons@0.2.0
    ```
 
-6. Each pushed tag starts the `Release` workflow: install with the frozen
-   lockfile, `build`, `lint`, `typecheck` and `test`, then the tag checks, the
-   publish of that one package and its GitHub release. Any failure stops the
-   run.
+6. Publish one GitHub release per tag, in the printed order: a dependency
+   before the packages that depend on it (`base-config` before
+   `form-commons`). Wait for a dependency's `Release` run to finish before
+   publishing the dependent's release:
+
+   ```sh
+   gh release create base-config@0.2.0 --verify-tag --title base-config@0.2.0 --notes-from-tag
+   gh release create form-commons@0.2.0 --verify-tag --title form-commons@0.2.0 --notes-from-tag
+   ```
+
+   The GitHub release form works too: choose the existing tag, never a new
+   one, and leave "Set as a pre-release" off (a prerelease publishes nothing).
+
+7. Each published release starts the `Release` workflow: install with the
+   frozen lockfile, `build`, `lint`, `typecheck` and `test`, then the tag
+   checks and the publish of that one package. Any failure stops the run.
 
 The workflow uses only the built-in `GITHUB_TOKEN`; no personal token or secret.
 
 ### First release
 
-The first release needs no changeset and no version commit. On `main`, run
-`pnpm release`; it tags `base-config@0.1.0` and `form-commons@0.1.0`. Push
-`main`, then `base-config@0.1.0`, then `form-commons@0.1.0`.
+The tags `base-config@0.1.0` and `form-commons@0.1.0` were pushed under the
+earlier tag trigger and never published. They stay, and get no GitHub release
+(a release on them starts no workflow). The first published versions are
+`0.1.1`: on `develop`, add one patch changeset for both packages, then follow
+the release steps above.
 
 ### After a failed run
 
-- Failed before the publish: fix on `develop` with a changeset, ship it through
-  steps 1 to 5 as a new version, and tag that new version.
-- Failed after the publish, or a dependent's run that stopped because its
-  dependency was not yet published: re-run the workflow from GitHub; it skips
-  the version already in the registry.
+- The tagged commit is at fault (the build, lint, type-check, tests or a tag
+  check failed): delete that GitHub release, never its tag
+  (`gh release delete <tag>`, without `--cleanup-tag`), and never publish a
+  release on that tag again. Fix on `develop` with a changeset and ship it
+  through the steps above as a new version.
+- The cause is outside the tagged commit (a dependent's run that stopped
+  because its dependency was not yet published, a registry or network error):
+  re-run the failed run from GitHub; it skips a version already in the
+  registry.
 - Never move, delete and re-push, or reuse a pushed tag.
 
 ## Back-merge after a release
@@ -116,11 +132,12 @@ Done by the repository owner on GitHub:
   pull request and delete the `changeset-release/main` branch. The setting that
   lets GitHub Actions create and approve pull requests is no longer needed and
   may be turned off.
-- Anyone who can push tags can start the `Release` workflow. The workflow and
-  `scripts/TaggedRelease.mjs` run from the tagged commit, so the tag checks
-  catch mistakes but do not bound a hostile tag. The boundary is a repository
-  tag ruleset on `*@*` (in place, set up by the owner): only the maintainer
-  may create matching tags, and update and delete are blocked, so tags are
+- Anyone who can publish a GitHub release can start the `Release` workflow,
+  but only on an existing tag. The workflow and `scripts/TaggedRelease.mjs` run
+  from the tagged commit, so the tag checks catch mistakes but do not bound a
+  hostile tag. The boundary is a repository tag ruleset on `*@*` (in place,
+  set up by the owner): only the maintainer may create matching tags (also
+  from the release form), and update and delete are blocked, so tags are
   never moved or deleted.
 
 ## Installing the packages in another project
