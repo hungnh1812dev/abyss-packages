@@ -11,6 +11,11 @@ export const REMOTE = "origin";
 const TAG_PATTERN = /^([a-z0-9][a-z0-9._-]*)@(\d+\.\d+\.\d+)$/;
 const DRY_RUN_FLAG = "--dry-run";
 const REGISTRY_NOT_FOUND_CODE = "E404";
+const NPM_LINE_PREFIX = /^npm (?:error|ERR!) ?/;
+const NPM_CODE_LINE = /^npm (?:error|ERR!) code (\S+)/m;
+const UNKNOWN_REGISTRY_CODE = "unknown";
+const REGISTRY_MESSAGE_MAX_LENGTH = 160;
+const PACKAGE_NOT_UNDER_OWNER_PHRASE = "does not exist under owner";
 export const DEPENDENCY_FIELDS = ["dependencies", "peerDependencies"];
 
 const MESSAGES = {
@@ -31,6 +36,8 @@ const MESSAGES = {
     `checkout: HEAD is not the commit of ${tag}; check out the tag before publishing`,
   dependency: (dep, version) =>
     `workspace dependency: ${dep}@${version} is not in the registry; tag and publish it first`,
+  registryLookup: (name, version, code, message) =>
+    `registry: lookup of ${name}@${version} failed (${code}: ${message})`,
 };
 
 export class ReleaseCheckError extends Error {}
@@ -131,17 +138,43 @@ function assertOnMain(commit, tag) {
   if (!result.ok) fail(MESSAGES.notOnMain(tag));
 }
 
-function isVersionInRegistry(name, version, registry) {
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// GitHub Packages answers a never-published package with a JSON body, not an npm code.
+function isPackageMissingUnderOwner(name, output) {
+  const owner = name.startsWith("@") ? name.slice(1).split("/")[0] : "";
+  const quoted = (value) => `\\\\?"${escapeRegExp(value)}\\\\?"`;
+  const pattern = new RegExp(
+    `npm package ${quoted(shortNameOf(name))} ${escapeRegExp(PACKAGE_NOT_UNDER_OWNER_PHRASE)} ${quoted(owner)}`,
+  );
+  return pattern.test(output);
+}
+
+function describeLookupFailure(output) {
+  const code = output.match(NPM_CODE_LINE)?.[1] ?? UNKNOWN_REGISTRY_CODE;
+  const messageLine =
+    output
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line && !NPM_CODE_LINE.test(line))
+      .map((line) => line.replace(NPM_LINE_PREFIX, "").trim())
+      .find(Boolean) ?? "no message";
+  return { code, message: messageLine.slice(0, REGISTRY_MESSAGE_MAX_LENGTH) };
+}
+
+export function isVersionInRegistry(name, version, registry) {
   const result = run(
     "npm",
     ["view", `${name}@${version}`, "version", "--registry", registry],
-    {
-      allowFailure: true,
-    },
+    { allowFailure: true },
   );
   if (result.ok) return result.out.trim() === version;
-  if (result.out.includes(REGISTRY_NOT_FOUND_CODE)) return false;
-  throw new Error(`registry lookup of ${name}@${version} failed`);
+  const { code, message } = describeLookupFailure(result.out);
+  if (code === REGISTRY_NOT_FOUND_CODE) return false;
+  if (isPackageMissingUnderOwner(name, result.out)) return false;
+  return fail(MESSAGES.registryLookup(name, version, code, message));
 }
 
 function assertWorkspaceDependenciesPublished(
