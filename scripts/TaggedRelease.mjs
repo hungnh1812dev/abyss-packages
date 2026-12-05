@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Publishes the one package a release tag names (docs/flows/package-release/SPEC.md D9).
+// Publishes the one package a published GitHub release's tag names (docs/flows/package-release/SPEC.md D9).
+// Run by .github/workflows/release.yml on a published release.
 // Usage: node scripts/TaggedRelease.mjs <pkg>@<x.y.z> [--dry-run]
 // Also the owner of the release tag rules scripts/ReleaseTags.mjs reuses (D10).
 import { execFileSync } from "node:child_process";
@@ -192,7 +193,7 @@ function assertWorkspaceDependenciesPublished(
   }
 }
 
-function readReleaseNotes(commit, folder, version) {
+export function readReleaseNotes(commit, folder, version) {
   const changelog = run(
     "git",
     ["show", `${commit}:${PACKAGES_DIR}/${folder}/CHANGELOG.md`],
@@ -212,10 +213,6 @@ function readReleaseNotes(commit, folder, version) {
     .join("\n")
     .trim();
   return section || null;
-}
-
-function releaseExists(tag) {
-  return run("gh", ["release", "view", tag], { allowFailure: true }).ok;
 }
 
 function main() {
@@ -266,22 +263,6 @@ function main() {
     });
     console.log(`publish: ${manifest.name}@${version} published`);
   }
-
-  if (releaseExists(tag)) {
-    console.log(`github release: ${tag} already exists, left as it is`);
-    return;
-  }
-  const notesArgs = notes ? ["--notes", notes] : ["--generate-notes"];
-  run("gh", [
-    "release",
-    "create",
-    tag,
-    "--title",
-    tag,
-    "--verify-tag",
-    ...notesArgs,
-  ]);
-  console.log(`github release: ${tag} created`);
 }
 
 export function runAsScript(entry) {
