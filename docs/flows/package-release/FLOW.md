@@ -11,7 +11,7 @@ Release tooling outside the modules below (repo root, not module roots):
 | Path                            | Role in this flow                                                                  |
 | ------------------------------- | ---------------------------------------------------------------------------------- |
 | `.changeset/`                   | Changesets config (D3) and the pending changeset files                             |
-| `.github/workflows/release.yml` | Release workflow: publishes on a pushed release tag (D4, D5, D6, D8)               |
+| `.github/workflows/release.yml` | Release workflow: publishes on a published GitHub release (D4, D5, D6, D8)         |
 | `scripts/TaggedRelease.mjs`     | Checks a release tag and publishes its one package; owns the tag rules (D9)        |
 | `scripts/ReleaseTags.mjs`       | Creates the release tags of the new versions on `main`, run locally (D10)          |
 | `package.json` (root)           | `changeset`, `version-packages`, `release` (D10) and `test` scripts; stays private |
@@ -44,26 +44,26 @@ Release tooling outside the modules below (repo root, not module roots):
    Nothing is pushed or published yet.
 4. **Tag.** The maintainer runs `pnpm release` (D10): it checks `main`,
    creates one tag `<pkg>@<version>` per package whose new version has no
-   tag, and prints the push commands.
-5. **Push.** The maintainer pushes `main`, then each tag with its own
-   `git push origin <tag>`, in the printed order: a workspace dependency's
-   tag first (`base-config` before `form-commons`), waiting for its release
-   run to finish before pushing the dependent tag (D4).
-6. **Publish.** Each pushed tag starts the release workflow: quality gate
-   (D5), then the tag checks of D9, `pnpm publish` of that package to GitHub
-   Packages and its GitHub release.
-7. **Back-merge.** The maintainer merges `main` into `develop` by hand (D7).
-8. **Consume.** A consumer project maps the D2 scope to
+   tag, with that version's release notes in the tag message, and prints
+   the push and release commands.
+5. **Push.** The maintainer pushes `main`, then the new tags by name in one
+   `git push` (D4). No workflow runs.
+6. **Release.** In the printed order, the maintainer publishes one GitHub
+   release per tag (`gh release create <tag> --verify-tag ...`, or the
+   GitHub release form on that existing tag): a workspace dependency's
+   release first (`base-config` before `form-commons`), waiting for its
+   release run to finish before publishing the dependent's (D4).
+7. **Publish.** Each published release starts the release workflow: quality
+   gate (D5), then the tag checks of D9 and `pnpm publish` of that package
+   to GitHub Packages.
+8. **Back-merge.** The maintainer merges `main` into `develop` by hand (D7).
+9. **Consume.** A consumer project maps the D2 scope to
    `https://npm.pkg.github.com` in its `.npmrc`, with a token that has
    `read:packages`, and installs the package.
 
-First release: on `main`, with no changeset and no version commit, the
-maintainer runs `pnpm release`, which tags `base-config@0.1.0` and
-`form-commons@0.1.0`, then pushes `main` and the two tags in that order (D3).
+First release: the never-published `0.1.0` tags get no release; a patch
+changeset for both packages ships `0.1.1` through steps 1 to 7 (D3).
 
-A failed release run: a run that failed before its publish (gate or a D9
-check) is fixed on `develop` with a changeset and shipped through steps 2 to
-5 as a new version. A dependent's run that stopped at D9 check 6 because the
-dependency was not yet published, or a run that failed after its publish, is
-re-run from GitHub (D9 step 7 skips the published version). A pushed tag is
-never moved or reused (PR-9).
+A failed release run: handled by its cause as D4 says (the tagged commit at
+fault: delete the release, never the tag, and ship a new version; a cause
+outside it: re-run from GitHub).

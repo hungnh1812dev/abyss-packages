@@ -21,5 +21,5 @@ by id (D1, PR-1, criterion 2). Module docs: `docs/modules/MODULES.md`.
 
 | Flow | Files | Holds | Replaces (old SPEC) |
 |---|---|---|---|
-| `package-release` | [SPEC.md](docs/flows/package-release/SPEC.md) · [FLOW.md](docs/flows/package-release/FLOW.md) · [RULES.md](docs/flows/package-release/RULES.md) | Version the workspace packages with changesets and publish each one to the GitHub Packages npm registry from a GitHub Actions workflow started by a pushed release tag | - |
+| `package-release` | [SPEC.md](docs/flows/package-release/SPEC.md) · [FLOW.md](docs/flows/package-release/FLOW.md) · [RULES.md](docs/flows/package-release/RULES.md) | Version the workspace packages with changesets and publish each one to the GitHub Packages npm registry from a GitHub Actions workflow started by a published GitHub release of its release tag | - |
 <!-- spec-docs:end -->

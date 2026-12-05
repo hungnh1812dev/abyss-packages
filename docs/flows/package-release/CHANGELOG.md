@@ -2,6 +2,33 @@
 
 Changes to this flow's SPEC.md, FLOW.md and RULES.md, newest first.
 
+## 2026-12-05 - Publish on a published GitHub release
+
+Asked by the user (release-flow-alignment, option B): the release workflow
+starts from a published GitHub release, as GitHub documents for publishing
+packages, instead of from a tag push.
+
+- D4: the workflow `Release` (job `release`, names kept) runs only on
+  `release` of type `published` and skips a prerelease; the maintainer
+  pushes `main` and the new tags in one push, then publishes one GitHub
+  release per tag, dependencies first; a failed run is handled by its
+  cause (tagged commit at fault: delete the release, never the tag, ship a
+  new version; otherwise re-run).
+- D9: step 8 (the script creating the GitHub release) removed; the release
+  notes of a version stay D9 rules, now written by D10 into the tag
+  message; the registry lookup rule added (not published only on an empty
+  answer, `E404`, or GitHub's "does not exist under owner" answer for this
+  package; any other failure stops with one `registry:` line), from TR-7.
+- D10: the tag message holds the release notes verbatim; the printed
+  commands are one push of `main`, one push of the created tags and one
+  `gh release create <tag> --verify-tag` per tag, dependencies first.
+- D3: the `0.1.0` tags (pushed under the tag trigger, never published) get
+  no release; the first published versions are `0.1.1`.
+- D5 (gate kept, now before D9), D6 (`contents: read`, no `gh` CLI),
+  criteria 5, 6, 7 and 9, one-time settings and Verification follow.
+- FLOW steps 4 to 9, first release and failed-run paragraphs and the
+  tooling table; RULES PR-1 and PR-9 amended.
+
 ## 2026-12-04 - Version and tag locally on main
 
 Asked by the user (tag-release reopened): a simpler release flow; versions

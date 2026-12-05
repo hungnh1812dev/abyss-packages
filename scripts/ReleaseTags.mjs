@@ -11,6 +11,7 @@ import {
   git,
   listWorkspacePackagesAt,
   parseTag,
+  readReleaseNotes,
   run,
   runAsScript,
 } from "./TaggedRelease.mjs";
@@ -20,6 +21,10 @@ const CHANGESET_DIR = ".changeset";
 const CHANGESET_README = "README.md";
 const CHANGESET_EXTENSION = ".md";
 const HEAD = "HEAD";
+const TAG_CLEANUP_MODE = "--cleanup=whitespace";
+const RELEASE_CREATE_ARGS = ["--verify-tag", "--title"];
+const NOTES_FROM_TAG_FLAG = "--notes-from-tag";
+const GENERATE_NOTES_FLAG = "--generate-notes";
 
 const MESSAGES = {
   branch: (current) =>
@@ -32,9 +37,20 @@ const MESSAGES = {
     "nothing to tag: every public package version already has its tag",
   created: "tags created:",
   pushIntro: "push commands, in this order:",
+  releaseIntro: "then publish one GitHub release per tag, in this order:",
   waitForRelease:
-    "wait for that tag's release run to finish before pushing the next tag",
+    "wait for each release's run to finish before publishing the next release",
 };
+
+function tagMessage(tag, notes) {
+  return notes ? `${tag}\n\n${notes}` : tag;
+}
+
+function releaseCommand(tag, hasNotes) {
+  const notesFlag = hasNotes ? NOTES_FROM_TAG_FLAG : GENERATE_NOTES_FLAG;
+  const [verifyFlag, titleFlag] = RELEASE_CREATE_ARGS;
+  return `gh release create ${tag} ${verifyFlag} ${titleFlag} ${tag} ${notesFlag}`;
+}
 
 function assertOnMain() {
   const current = git("rev-parse", "--abbrev-ref", HEAD);
@@ -94,18 +110,37 @@ function sortByDependencies(manifests) {
 }
 
 function createMissingTags() {
-  const manifests = listWorkspacePackagesAt(HEAD)
-    .map(({ manifest }) => manifest)
-    .filter((manifest) => !manifest.private);
-  const tags = sortByDependencies(manifests).map((manifest) =>
-    formatTag(manifest.name, manifest.version),
+  const packages = listWorkspacePackagesAt(HEAD).filter(
+    ({ manifest }) => !manifest.private,
   );
-  tags.forEach(parseTag);
+  const folderByName = new Map(
+    packages.map(({ folder, manifest }) => [manifest.name, folder]),
+  );
+  const manifests = sortByDependencies(
+    packages.map(({ manifest }) => manifest),
+  );
+  const entries = manifests.map((manifest) => ({
+    tag: formatTag(manifest.name, manifest.version),
+    notes: readReleaseNotes(
+      HEAD,
+      folderByName.get(manifest.name),
+      manifest.version,
+    ),
+  }));
+  entries.forEach(({ tag }) => parseTag(tag));
   const created = [];
-  for (const tag of tags) {
+  for (const { tag, notes } of entries) {
     if (tagExists(tag)) continue;
-    git("tag", "--annotate", "--message", tag, tag, HEAD);
-    created.push(tag);
+    git(
+      "tag",
+      "--annotate",
+      TAG_CLEANUP_MODE,
+      "--message",
+      tagMessage(tag, notes),
+      tag,
+      HEAD,
+    );
+    created.push({ tag, hasNotes: Boolean(notes) });
   }
   return created;
 }
@@ -122,10 +157,16 @@ function main() {
     return;
   }
   console.log(MESSAGES.created);
-  created.forEach((tag) => console.log(`  ${tag}`));
+  created.forEach(({ tag }) => console.log(`  ${tag}`));
   console.log(MESSAGES.pushIntro);
   console.log(`  git push ${REMOTE} ${MAIN_BRANCH}`);
-  created.forEach((tag) => console.log(`  git push ${REMOTE} ${tag}`));
+  console.log(
+    `  git push ${REMOTE} ${created.map(({ tag }) => tag).join(" ")}`,
+  );
+  console.log(MESSAGES.releaseIntro);
+  created.forEach(({ tag, hasNotes }) =>
+    console.log(`  ${releaseCommand(tag, hasNotes)}`),
+  );
   console.log(MESSAGES.waitForRelease);
 }
 
